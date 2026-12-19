@@ -27,23 +27,42 @@
     $('askMore').textContent=study?'อธิบายเพิ่มเติม':'ควรระวังอะไร?';
   }
   function explainMove(entry){
-    const {i,taken,reason}=entry.move;
-    if(i<0)return 'ขาวผ่านตา เพราะไม่มีจุดที่ได้คะแนนถึงเกณฑ์ของบอท ลองตรวจพื้นที่ก่อนตัดสินใจผ่านตามนะ';
-    const before=entry.b, g=group(b,i), threats=[],rescued=[];
-    for(const j of near(i)){
-      if(b[j]===1){
-        const foe=group(b,j);
-        if(foe.air.size===1)threats.push(pos([...foe.air][0]));
-      }
-      if(before[j]===2&&group(before,j).air.size===1&&g.air.size>1)rescued.push(pos(j));
+    const {i,taken}=entry.move;
+    if(i<0)return done?'ครูขอผ่านเหมือนกันนะ เรามานับพื้นที่กันเลย':'ครูขอผ่านนะ ยังไม่เห็นจุดที่คุ้มจะเดินเพิ่ม ลองดูอีกทีว่ามีหมากที่ต้องช่วยหรือจับก่อนจบเกมไหม';
+    const at=pos(i),before=entry.b,g=group(b,i),adj=near(i);
+    const friend=adj.find(j=>before[j]===2),foe=adj.find(j=>b[j]===1);
+    const saved=adj.find(j=>before[j]===2&&group(before,j).air.size===1&&g.air.size>1);
+    const target=adj.find(j=>b[j]===1&&group(b,j).air.size===1);
+    const previous=hist.at(-2)?.move?.i;
+    if(taken){
+      const caught=adj.find(j=>before[j]===1&&!b[j]);
+      return 'เห็นตรง '+pos(caught)+' ไหม? พอครูปิดที่ '+at+' หมากของคุณก็หมดลมหายใจ ครูเลยจับได้ '+taken+' เม็ด';
     }
-    let body='ขาววางที่ '+pos(i)+' ';
-    if(taken)body+='ปิดลมหายใจสุดท้ายและจับหมากดำได้ '+taken+' เม็ด';
-    else if(rescued.length)body+='ช่วยหมากขาวที่ '+rescued[0]+' ซึ่งเดิมเหลือลมหายใจเดียว ตอนนี้กลุ่มขาวมี '+g.air.size+' จุด';
-    else if(threats.length)body+='บีบหมากดำจนเหลือลมหายใจเดียวที่ '+threats[0]+' ลองดูว่าดำจะหนีหรือจับกลับได้ไหม';
-    else if(near(i).some(j=>before[j]===2))body+='ต่อกับหมากขาวข้าง ๆ ตอนนี้กลุ่มนี้มี '+g.cells.size+' เม็ดและลมหายใจ '+g.air.size+' จุด';
-    else body+='เพื่อ'+reason+' จุดนี้มีลมหายใจ '+g.air.size+' จุด';
-    return body;
+    if(saved!==undefined)return 'เกือบจับครูได้แล้วนะ กลุ่มที่ '+pos(saved)+' เหลือทางออกเดียว ครูเลยต่อที่ '+at+' ตอนนี้ลองนับดูอีกที ได้ '+g.air.size+' จุดใช่ไหม?';
+    if(target!==undefined){
+      const air=pos([...group(b,target).air][0]);
+      return 'ครูเดิน '+at+' เพื่อบีบกลุ่มของคุณที่ '+pos(target)+' ตอนนี้เหลือลมหายใจเดียวที่ '+air+' ลองดูว่าควรหนีหรือจับกลับดี';
+    }
+    if(friend!==undefined)return 'ครูต่อที่ '+at+' ให้หมากที่ '+pos(friend)+' มีเพื่อน ตอนนี้ทั้งกลุ่มใช้ลมหายใจร่วมกัน '+g.air.size+' จุด';
+    if(foe!==undefined)return 'ครูเข้าประชิดที่ '+at+' ลองดูหมากของคุณที่ '+pos(foe)+' สิ ตอนนี้กลุ่มนี้เหลือลมหายใจ '+group(b,foe).air.size+' จุด';
+    const x=i%n,y=Math.floor(i/n),line=Math.min(x,y,n-1-x,n-1-y)+1;
+    const distance=j=>Math.abs(j%n-x)+Math.abs(Math.floor(j/n)-y);
+    const nearby=b.map((c,j)=>c===2&&j!==i?j:-1).filter(j=>j>=0).sort((a,b)=>distance(a)-distance(b))[0];
+    if(nearby!==undefined&&distance(nearby)===2){
+      const gap=adj.find(j=>near(j).includes(nearby));
+      return 'ครูขยับมาที่ '+at+' ใกล้กับ '+pos(nearby)+' สองเม็ดนี้ยังไม่ได้ต่อกันนะ ถ้าคุณแทรกที่ '+pos(gap)+' ครูจะรับยังไงดี?';
+    }
+    if(previous>=0&&distance(previous)===2)return 'พอคุณวางที่ '+pos(previous)+' ครูเลยเลือก '+at+' ไว้ก่อน ตรงนี้ยังมีช่องว่างระหว่างเรา ลองดูว่าใครเข้ามาใช้ประโยชน์ได้บ้าง';
+    const region=Math.abs(x-y)<=1&&Math.abs(x+y-n+1)<=1?'กลางกระดาน':
+      ['ซ้าย','บน','ขวา','ล่าง'][[x,y,n-1-x,n-1-y].indexOf(line-1)];
+    const side=region==='กลางกระดาน'?region:'ด้าน'+region;
+    const options=[
+      'ครูเลือก '+at+' เพราะ'+side+'ยังมีที่ให้ขยาย ลองมองรอบ ๆ ดู คุณอยากเข้ามาใกล้ครูหรือไปจับจองที่อื่นก่อน?',
+      'ตานี้ครูวางที่ '+at+' นับจากขอบเข้ามาได้เส้นที่ '+line+' ลองเทียบดูนะ ถ้าลงชิดขอบกว่านี้จะเหลือที่ให้ขยายแค่ไหน',
+      'ครูขอจอง'+side+'ไว้ที่ '+at+' ก่อนนะ หมากเม็ดเดียวตรงนี้ยังล้อมพื้นที่ไม่ได้ ต้องดูด้วยว่าตาถัดไปคุณจะเข้ามาทางไหน',
+      'ที่ '+at+' ยังไม่มีหมากติดเลย ครูเลยเลือกลงตรงนี้ก่อน คิดว่าต่อไปครูควรขยายไปทางไหนดี?'
+    ];
+    return options[Math.floor((hist.length-1)/2)%options.length];
   }
   function sync(){
     const reset=roundId!==current;
@@ -56,7 +75,7 @@
     const text=$('msg').textContent;
     if(entry!==lastMove&&entry?.move?.c===2&&!study&&!busy&&!text.startsWith('กลับมาที่')){
       latest=explainMove(entry);
-      bubble('move','เหตุผลของบอท · '+context(),latest);
+      bubble('move','ครูคุโมะ · '+context(),latest);
       if(done)bubble('','ผลการแข่งขัน',text);
     }else if((text!==previous||entry!==lastMove)&&!busy){
       if(text.startsWith('กลับมาที่')){memory=[];latest=entry?.move?.c===2?explainMove(entry):''}
@@ -81,7 +100,7 @@
   }
   function errorText(e){
     const t=String(e.message);
-    if(t==='STATIC_HOST')return 'แชท AI ใช้ได้บนเว็บ Cloudflare Pages ส่วนหน้านี้ยังดูเหตุผลของบอทและใช้คำใบ้ได้';
+    if(t==='STATIC_HOST')return 'แชท AI ใช้ได้บนเว็บ Cloudflare Pages ส่วนหน้านี้ยังดูคำอธิบายของครูและใช้คำใบ้ได้';
     if(t==='LOGIN')return 'กรุณาออกจากระบบแล้วเข้าสู่ระบบด้วย Google อีกครั้ง';
     if(t==='OWNER')return 'บัญชีนี้ยังไม่มีสิทธิ์ใช้แชท AI ตรวจบัญชีเจ้าของใน Cloudflare';
     if(t.includes('429'))return 'โควตา AI เต็ม ลองใหม่ภายหลังหรือเปลี่ยนผู้ให้บริการ';
@@ -126,7 +145,7 @@
     const q=text.trim();if(!q||waiting)return;
     const prior=memory,id=thread,when=context(),chosen=provider.value,boardState=snapshot();
     const prompt=[
-      'ตอบคำถามโกะเป็นภาษาไทย กระชับ 2–5 ประโยค ใช้ข้อความธรรมดา ผู้เล่นถือดำ ครูอธิบายตาบอทขาวจากผลบนกระดานและเหตุผลที่บอทบันทึกเท่านั้น ไม่แต่งคะแนนหรืออ้างว่าเป็นตาที่ดีที่สุด',
+      'คุยเป็นภาษาไทยเหมือนนั่งเล่นด้วยกัน ตอบสิ่งที่ถามก่อน ใช้ข้อความธรรมดา 1–4 ประโยค ไม่ต้องทวนบทเรียนทุกครั้ง ถ้าเพียงทักทายให้ทักกลับอย่างเป็นกันเอง ยึดข้อมูลตาเดินจริง ไม่แต่งคะแนนหรืออ้างว่าเป็นตาที่ดีที่สุด',
       'พิกัด A1 ล่างซ้าย ข้าม I กลุ่มเรียงเป็นสี ตำแหน่ง ลมหายใจ ประวัติตาเรียงเป็นสี จุดที่เดิน จำนวนที่จับได้ เหตุผล หากเป็นบทเรียนอย่าเฉลยเว้นแต่ผู้เล่นขอ ปรับตามสถานะกระดานล่าสุด',
       'ประวัติการสนทนา '+JSON.stringify(memory),
       'สถานะตอนถาม '+JSON.stringify(boardState),
@@ -150,8 +169,8 @@
     }finally{if(id===thread){waiting=false;status();if(item.line===log.lastElementChild)bottom()}}
   }
   provider.onchange=()=>{memory=[];bubble('','ครูคุโมะ','ข้อความถัดไปจะใช้ '+provider.options[provider.selectedIndex].text+' และเริ่มบริบทสนทนาใหม่')};
-  $('why').onclick=()=>ask('ทำไมขาวถึง'+(last<0?'ผ่านตา':'เดินที่ '+pos(last))+' ในตาล่าสุด แล้วดำควรรับมืออย่างไร?');
-  $('askMore').onclick=()=>ask(study?'ช่วยอธิบายบทนี้จากหมากบนกระดานให้เข้าใจง่ายขึ้น โดยยังไม่เฉลย':'ตอนนี้กลุ่มดำไหนควรระวังมากที่สุด เพราะอะไร?');
+  $('why').onclick=()=>ask('ทำไมครูถึง'+(last<0?'ผ่านตา':'เดินที่ '+pos(last))+' แล้วควรรับมือยังไงดี?');
+  $('askMore').onclick=()=>ask(study?'ช่วยอธิบายบทนี้จากหมากบนกระดานให้เข้าใจง่ายขึ้น โดยยังไม่เฉลย':'ครูว่าตอนนี้หมากกลุ่มไหนของฉันน่าเป็นห่วงที่สุด เพราะอะไร?');
   input.oninput=()=>{input.style.height='auto';input.style.height=input.scrollHeight+'px';status()};
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('question').requestSubmit()}};
   $('question').onsubmit=e=>{e.preventDefault();if(!waiting&&input.value.trim()){ask(input.value);input.value='';input.style.height='auto';status()}};

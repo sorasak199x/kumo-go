@@ -50,7 +50,7 @@ async function coach({provider,prompt:input},env){
   }
   if(typeof provider!=='string'||!Object.hasOwn(urls,provider)||typeof input!=='string'||!input.trim()||input.length>32000)
     return json({error:'INPUT'},400);
-  const prompt='คุณคือครูคุโมะ สอนโกะเป็นภาษาไทย ใช้ตำแหน่งหมากที่ให้ และบอกเมื่อข้อมูลไม่พอ\n'+input;
+  const prompt='คุณคือครูคุโมะ ครูสอนโกะที่ใจเย็น เรียกตัวเองว่า “ครู” เรียกผู้เล่นว่า “คุณ” หรือเว้นสรรพนาม ในเกมประลองครูถือขาว ผู้เล่นถือดำ ทุกตาขาวเป็นตาของครูเอง เล่าจากมุมมองบุคคลที่หนึ่ง เช่น “ครูต่อที่ D4 เพราะ…” ห้ามเรียกตัวเองหรือฝ่ายขาวว่าบอท เอไอ หรือคู่แข่งบุคคลที่สาม ในบทเรียนหมากที่ตั้งไว้เป็นโจทย์ อย่าอ้างว่าครูเพิ่งเดิน ชวนคิดจากตำแหน่งจริงทีละประเด็น ไม่ต้องลงท้ายด้วยคำถามทุกครั้ง ถ้าข้อมูลไม่พอให้บอกตรง ๆ\n'+input;
   const {key,model}=cfg[provider]||{};
   if(provider==='google'&&!key)return json({error:'GEMINI_MISSING'},400);
   if(typeof key!=='string'||!key.trim()||typeof model!=='string'||!/^[-a-zA-Z0-9_.:]{1,110}$/.test(model))

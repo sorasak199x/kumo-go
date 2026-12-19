@@ -15,9 +15,9 @@ eval(fs.readFileSync(__dirname+'/../game.js','utf8').replace("import(sdk+'fireba
 ;(async()=>{
  await pause(10);assert(cleared.includes(5));
  for(let j=0;j<6;j++){lesson(j);move(lessons[j][4]);assert(done);back();assert(!done)}
- chosen=19;start();move(90);await pause(750);assert.equal(hist.length,2);assert.equal($('botMode').textContent,'บอทบน Cloudflare');
+ chosen=19;start();move(90);await pause(750);assert.equal(hist.length,2);assert.equal($('botMode').textContent,'ประมวลผลบน Cloudflare');
  back();move(90);await pause(550);back();await pause(150);assert.equal(hist.length,0);
- offline=true;move(91);await pause(700);assert.equal(hist.length,2);assert.equal($('botMode').textContent,'บอทในเครื่อง');
+ offline=true;move(91);await pause(700);assert.equal(hist.length,2);assert.equal($('botMode').textContent,'ประมวลผลในเครื่อง');
  location.hostname='sorasak199x.github.io';await assert.rejects(kumoAPI({}),/STATIC_HOST/);
  console.log('Lesson sync, 6 lessons, remote bot, stale response after undo, local fallback OK');
 })()`)
