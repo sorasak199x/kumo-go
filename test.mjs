@@ -5,8 +5,9 @@ const jwk=await exportJWK(publicKey);jwk.kid='testing';
 const now=Math.floor(Date.now()/1000);
 const token=await new SignJWT({auth_time:now,firebase:{sign_in_provider:'google.com'}}).setProtectedHeader({alg:'RS256',kid:'testing'}).setIssuedAt().setSubject('user').setAudience('kumo-go').setIssuer('https://securetoken.google.com/kumo-go').setExpirationTime('2m').sign(privateKey);
 let count=0,failure;
-globalThis.fetch=async url=>{
+globalThis.fetch=async (url,options)=>{
  if(String(url).startsWith('https://www.googleapis.com/'))return Response.json({keys:[jwk]});
+ assert.equal(options.redirect,'manual');
  count++;
  if(failure)return typeof failure==="function"?failure():failure;
  return Response.json({choices:[{message:{content:'ok'}}],candidates:[{content:{parts:[{text:'ok'}]}}],content:[{type:'text',text:'ok'}]})
@@ -57,3 +58,9 @@ assert.equal(tries,2);
 failure=new Response('busy',{status:429});
 assert.equal((await (await ask()).json()).error,'API_429');
 console.log('Gemini retry, errors and response handling passed')
+
+const beforeRedirect=count;
+failure=Response.redirect('https://example.invalid/redirect',307);
+assert.deepEqual(await (await ask()).json(),{error:'UPSTREAM_REDIRECT'});
+assert.equal(count,beforeRedirect+1);
+console.log('Redirect blocked with no follow-up request')

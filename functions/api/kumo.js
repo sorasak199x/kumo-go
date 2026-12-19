@@ -72,7 +72,9 @@ async function coach({provider,prompt:input},env){
   const controller=new AbortController();
   const deadline=setTimeout(()=>controller.abort(),35000);
   try{
-    const send=()=>fetch(url,{headers,method:'POST',body:JSON.stringify(body),redirect:'error',signal:controller.signal});
+    // Older Pages compatibility dates reject redirect: 'error' before sending.
+    // Never forward provider credentials to a redirect target.
+    const send=()=>fetch(url,{headers,method:'POST',body:JSON.stringify(body),redirect:'manual',signal:controller.signal});
     response=await send();
     // Only retry a transient Gemini rejection once, within the original deadline.
     if(provider==='google'&&response.status===503&&!response.headers.has('retry-after')){
@@ -80,6 +82,7 @@ async function coach({provider,prompt:input},env){
       await new Promise(resolve=>setTimeout(resolve,1000));
       if(!controller.signal.aborted)response=await send();
     }
+    if(response.status>=300&&response.status<400)return json({error:'UPSTREAM_REDIRECT'},502);
     try{r=await response.json()}catch(e){
       if(controller.signal.aborted)throw e;
       if(response.ok)return json({error:'UPSTREAM_FORMAT'},502);
