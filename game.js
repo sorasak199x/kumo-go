@@ -98,10 +98,17 @@ function guide(){modal('วิธีเล่นหมากล้อม','แ�
 let retryBot=0;
 async function kumoAPI(data,timeout=40000){
  if(location.hostname.endsWith('.github.io'))throw Error('STATIC_HOST');
- const token=await window.kumoSession.token();
- const r=await fetch('/api/kumo',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data),signal:AbortSignal.timeout(timeout)});
- const body=await r.json();
- if(!r.ok)throw Error(body.error||'NETWORK');
+ let token,r,body;
+ try{token=await window.kumoSession.token()}catch{throw Error('SESSION')}
+ const controller=new AbortController();
+ const deadline=setTimeout(()=>controller.abort(),timeout);
+ try{
+   r=await fetch('/api/kumo',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data),signal:controller.signal});
+   body=await r.json();
+ }catch{
+   throw Error(controller.signal.aborted?'CLIENT_TIMEOUT':r?'EDGE_'+r.status:'CLIENT_NETWORK');
+ }finally{clearTimeout(deadline)}
+ if(!r.ok||!body||typeof body!=='object')throw Error(body?.error||'EDGE_'+r.status);
  return body;
 }
 async function progress(lessons){

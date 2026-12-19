@@ -20,7 +20,7 @@ export async function onRequestPost({request,env}){
    if(data.action==='move')return move(data);
    if(data.action!=='coach')return json({error:'INPUT'},400);
    if(!env.OWNER_UID||env.OWNER_UID.trim()!==user)return json({error:'OWNER'},403);
-   return await coach(data,env);
+   try{return await coach(data,env)}catch{return json({error:'COACH_INTERNAL'},500)}
  }catch{return json({error:'REQUEST'},400)}
 }
 function move({n,b,level,passes,history}){
@@ -67,12 +67,29 @@ async function coach({provider,prompt:input},env){
     if(provider==='openai')body.max_completion_tokens=1600;
     else body.max_tokens=1600;
   }
-  let response;
-  try{response=await fetch(url,{headers,method:'POST',body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(35000)})}
-  catch{return json({error:'NETWORK'},502)}
+  if(provider==='google'&&!/^[!-~]+$/.test(key))return json({error:'GEMINI_FORMAT'},400);
+  let response,r;
+  const controller=new AbortController();
+  const deadline=setTimeout(()=>controller.abort(),35000);
+  try{
+    const send=()=>fetch(url,{headers,method:'POST',body:JSON.stringify(body),redirect:'error',signal:controller.signal});
+    response=await send();
+    // Only retry a transient Gemini rejection once, within the original deadline.
+    if(provider==='google'&&response.status===503&&!response.headers.has('retry-after')){
+      await response.body?.cancel();
+      await new Promise(resolve=>setTimeout(resolve,1000));
+      if(!controller.signal.aborted)response=await send();
+    }
+    try{r=await response.json()}catch(e){
+      if(controller.signal.aborted)throw e;
+      if(response.ok)return json({error:'UPSTREAM_FORMAT'},502);
+    }
+  }catch{
+    return json({error:controller.signal.aborted?'UPSTREAM_TIMEOUT':'NETWORK'},502);
+  }finally{clearTimeout(deadline)}
   if(!response.ok&&provider==='google'&&response.status>=400&&response.status<500&&response.status!==429){
     // Expose only local codes. Provider messages may include sensitive request details.
-    const err=(await response.json().catch(()=>null))?.error;
+    const err=r?.error;
     const reasons=Array.isArray(err?.details)?err.details.map(d=>d?.reason):[];
     const code=reasons.includes('API_KEY_INVALID')||response.status===401?'KEY':
       reasons.includes('SERVICE_DISABLED')?'DISABLED':
@@ -82,7 +99,13 @@ async function coach({provider,prompt:input},env){
     return json({error:'GEMINI_'+code+'_'+response.status},502);
   }
   if(!response.ok)return json({error:'API_'+response.status},response.status===429?429:502);
-  const r=await response.json().catch(()=>null);
+  if(!r||typeof r!=='object')return json({error:'UPSTREAM_FORMAT'},502);
+  if(provider==='google'){
+    const finish=r.candidates?.[0]?.finishReason;
+    if(r.promptFeedback?.blockReason||['SAFETY','BLOCKLIST','PROHIBITED_CONTENT','RECITATION','SPII'].includes(finish))
+      return json({error:'BLOCKED'},422);
+    if(finish==='MAX_TOKENS')return json({error:'TOKEN_LIMIT'},502);
+  }
   const text=provider==='google'?r?.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text).join(''):
     provider==='claude'?r?.content?.filter(p=>p.type==='text').map(p=>p.text).join(''):r?.choices?.[0]?.message?.content;
   if(typeof text!=='string'||!text.trim())return json({error:'EMPTY'},502);

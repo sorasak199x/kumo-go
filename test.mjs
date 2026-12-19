@@ -8,7 +8,7 @@ let count=0,failure;
 globalThis.fetch=async url=>{
  if(String(url).startsWith('https://www.googleapis.com/'))return Response.json({keys:[jwk]});
  count++;
- if(failure)return failure;
+ if(failure)return typeof failure==="function"?failure():failure;
  return Response.json({choices:[{message:{content:'ok'}}],candidates:[{content:{parts:[{text:'ok'}]}}],content:[{type:'text',text:'ok'}]})
 };
 const {onRequestPost}=await import('./functions/api/kumo.js');
@@ -41,3 +41,19 @@ for(const [status,reason,code] of [[400,'API_KEY_INVALID','KEY'],[403,'SERVICE_D
  const res=await post(payload,{OWNER_UID:'user',GEMINI_API_KEY:'fake'});
  assert.deepEqual(await res.json(),{error:'GEMINI_'+code+'_'+status});
 }
+const ask=()=>post(payload,{OWNER_UID:'user',GEMINI_API_KEY:'fake'});
+for(const [body,code] of [[{},'EMPTY'],[{promptFeedback:{blockReason:'SAFETY'}},'BLOCKED'],[{candidates:[{finishReason:'MAX_TOKENS'}]},'TOKEN_LIMIT']]){
+ failure=Response.json(body);
+ assert.equal((await (await ask()).json()).error,code);
+}
+failure=()=>{throw Error('private')};
+assert.deepEqual(await (await ask()).json(),{error:'NETWORK'});
+failure=new Response('html');
+assert.equal((await (await ask()).json()).error,'UPSTREAM_FORMAT');
+let tries=0;
+failure=()=>++tries===1?new Response('busy',{status:503}):Response.json({candidates:[{content:{parts:[{text:'ok'}]}}]});
+assert.equal((await (await ask()).json()).text,'ok');
+assert.equal(tries,2);
+failure=new Response('busy',{status:429});
+assert.equal((await (await ask()).json()).error,'API_429');
+console.log('Gemini retry, errors and response handling passed')

@@ -87,6 +87,7 @@
     if(t.includes('429'))return 'โควตา AI เต็ม ลองใหม่ภายหลังหรือเปลี่ยนผู้ให้บริการ';
     if(t.startsWith('GEMINI_')){
       const hints={
+        FORMAT:'คีย์ Gemini มีช่องว่างหรืออักขระผิดรูปแบบ ตรวจค่าที่บันทึกไว้',
         MISSING:'Cloudflare ยังอ่าน GEMINI_API_KEY ไม่ได้ ตรวจ Secret ใน Production แล้ว Deploy ใหม่',
         MODEL:'ตรวจรูปแบบชื่อโมเดลใน GEMINI_MODEL หรือเอาค่านี้ออกเพื่อใช้ค่าเริ่มต้น',
         KEY:'Google ไม่ยอมรับคีย์ ตรวจคีย์จาก Google AI Studio ที่บันทึกใน Cloudflare',
@@ -100,7 +101,25 @@
       return (hints[t.slice(7).replace(/_\d+$/,'')]||hints.REQUEST)+' ('+t+')';
     }
     if(/CONFIG|API_40/.test(t))return 'ผู้ช่วยนี้ยังไม่พร้อม ตรวจ Secret และชื่อโมเดลใน Cloudflare หรือเลือกผู้ช่วยอื่น';
-    return 'ติดต่อครูไม่ได้ในตอนนี้ ลองส่งข้อความอีกครั้งได้เลย';
+    const messages={
+      SESSION:'ขอข้อมูลเข้าสู่ระบบจาก Firebase ไม่สำเร็จ ลองเข้าสู่ระบบอีกครั้ง',
+      CLIENT_NETWORK:'เบราว์เซอร์เชื่อมต่อ Cloudflare ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่',
+      CLIENT_TIMEOUT:'เว็บรอ Cloudflare เกินเวลาที่กำหนด',
+      UPSTREAM_TIMEOUT:'เซิร์ฟเวอร์รอ AI เกิน 35 วินาที ลองส่งอีกครั้ง',
+      NETWORK:'Cloudflare เชื่อมต่อผู้ให้บริการ AI ไม่สำเร็จ',
+      UPSTREAM_FORMAT:'ผู้ให้บริการส่งข้อมูลกลับมาในรูปแบบที่อ่านไม่ได้',
+      BLOCKED:'ผู้ให้บริการระงับคำตอบนี้ ลองถามใหม่ด้วยคำอื่น',
+      TOKEN_LIMIT:'คำตอบยาวเกินขีดจำกัด ลองขอคำตอบสั้นลง',
+      EMPTY:'AI ไม่ได้ส่งข้อความคำตอบกลับมา',
+      REQUEST:'เซิร์ฟเวอร์อ่านคำขอไม่สำเร็จ ลองรีเฟรชหน้าเกม',
+      INPUT:'ตรวจคำถามหรือเริ่มบทใหม่เพื่อลดความยาวบทสนทนา',
+      COACH_INTERNAL:'เกิดข้อผิดพลาดในฟังก์ชันแชทของ Cloudflare',
+      API_503:'ผู้ให้บริการ AI ยังไม่พร้อม ลองอีกครั้งในอีกสักครู่'
+    };
+    if(Object.hasOwn(messages,t))return messages[t]+' ('+t+')';
+    if(/^EDGE_\d{3}$/.test(t))return 'Cloudflare ไม่ได้ส่งข้อมูลแชทตามที่คาดไว้ ตรวจการ Deploy ของ /api/kumo ('+t+')';
+    if(/^API_\d{3}$/.test(t))return 'ผู้ให้บริการ AI ตอบกลับด้วยข้อผิดพลาด ('+t+')';
+    return 'หน้าแชทเกิดข้อผิดพลาด ลองรีเฟรชแล้วส่งอีกครั้ง (CHAT_CLIENT)';
   }
   async function ask(text){
     const q=text.trim();if(!q||waiting)return;
