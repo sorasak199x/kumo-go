@@ -4,10 +4,11 @@ const {privateKey,publicKey}=await generateKeyPair('RS256');
 const jwk=await exportJWK(publicKey);jwk.kid='testing';
 const now=Math.floor(Date.now()/1000);
 const token=await new SignJWT({auth_time:now,firebase:{sign_in_provider:'google.com'}}).setProtectedHeader({alg:'RS256',kid:'testing'}).setIssuedAt().setSubject('user').setAudience('kumo-go').setIssuer('https://securetoken.google.com/kumo-go').setExpirationTime('2m').sign(privateKey);
-let count=0;
+let count=0,failure;
 globalThis.fetch=async url=>{
  if(String(url).startsWith('https://www.googleapis.com/'))return Response.json({keys:[jwk]});
  count++;
+ if(failure)return failure;
  return Response.json({choices:[{message:{content:'ok'}}],candidates:[{content:{parts:[{text:'ok'}]}}],content:[{type:'text',text:'ok'}]})
 };
 const {onRequestPost}=await import('./functions/api/kumo.js');
@@ -33,3 +34,10 @@ for(let n of [9,11,13,15,17,19]){
  assert.equal((await (await post({action:'move',n,b,history:[],passes:0,level:1})).json()).i,n)
 }
 console.log('Mock auth, owner restriction, 4 coaches, 6 boards passed')
+
+assert.equal((await (await post(payload,{OWNER_UID:'user'})).json()).error,'GEMINI_MISSING');
+for(const [status,reason,code] of [[400,'API_KEY_INVALID','KEY'],[403,'SERVICE_DISABLED','DISABLED'],[403,'API_KEY_HTTP_REFERRER_BLOCKED','RESTRICTED'],[403,'','ACCESS'],[404,'','NOT_FOUND'],[400,'','REQUEST']]){
+ failure=Response.json({error:{message:'private',details:[{reason}]}},{status});
+ const res=await post(payload,{OWNER_UID:'user',GEMINI_API_KEY:'fake'});
+ assert.deepEqual(await res.json(),{error:'GEMINI_'+code+'_'+status});
+}

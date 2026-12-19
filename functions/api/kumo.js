@@ -39,7 +39,7 @@ const urls={
 };
 async function coach({provider,prompt:input},env){
   const cfg={
-    google:{key:env.GEMINI_KEY?.trim()||env.GEMINI_API_KEY?.trim(),model:env.GEMINI_MODEL||'gemini-3.5-flash-lite'},
+    google:{key:env.GEMINI_KEY?.trim()||env.GEMINI_API_KEY?.trim(),model:env.GEMINI_MODEL?.trim().replace(/^models\//,'')||'gemini-3.5-flash-lite'},
     openai:{key:env.OPENAI_KEY,model:env.OPENAI_MODEL||'gpt-4.1-mini'},
     claude:{key:env.CLAUDE_KEY,model:env.CLAUDE_MODEL||'claude-haiku-5-5'},
     deepseek:{key:env.DEEPSEEK_KEY,model:env.DEEPSEEK_MODEL||'deepseek-flash'}
@@ -52,8 +52,9 @@ async function coach({provider,prompt:input},env){
     return json({error:'INPUT'},400);
   const prompt='คุณคือครูคุโมะ สอนโกะเป็นภาษาไทย ใช้ตำแหน่งหมากที่ให้ และบอกเมื่อข้อมูลไม่พอ\n'+input;
   const {key,model}=cfg[provider]||{};
+  if(provider==='google'&&!key)return json({error:'GEMINI_MISSING'},400);
   if(typeof key!=='string'||!key.trim()||typeof model!=='string'||!/^[-a-zA-Z0-9_.:]{1,110}$/.test(model))
-    return json({error:'CONFIG'},400);
+    return json({error:provider==='google'?'GEMINI_MODEL':'CONFIG'},400);
   let url=urls[provider],headers={'Content-Type':'application/json'},body={model,messages:[{role:'user',content:prompt}]};
   if(provider==='google'){
     url+=model+':generateContent';
@@ -69,6 +70,17 @@ async function coach({provider,prompt:input},env){
   let response;
   try{response=await fetch(url,{headers,method:'POST',body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(35000)})}
   catch{return json({error:'NETWORK'},502)}
+  if(!response.ok&&provider==='google'&&response.status>=400&&response.status<500&&response.status!==429){
+    // Expose only local codes. Provider messages may include sensitive request details.
+    const err=(await response.json().catch(()=>null))?.error;
+    const reasons=Array.isArray(err?.details)?err.details.map(d=>d?.reason):[];
+    const code=reasons.includes('API_KEY_INVALID')||response.status===401?'KEY':
+      reasons.includes('SERVICE_DISABLED')?'DISABLED':
+      reasons.some(r=>typeof r==='string'&&r.startsWith('API_KEY_')&&r.endsWith('_BLOCKED'))?'RESTRICTED':
+      response.status===403?'ACCESS':response.status===404?'NOT_FOUND':
+      err?.status==='FAILED_PRECONDITION'?'PRECONDITION':'REQUEST';
+    return json({error:'GEMINI_'+code+'_'+response.status},502);
+  }
   if(!response.ok)return json({error:'API_'+response.status},response.status===429?429:502);
   const r=await response.json().catch(()=>null);
   const text=provider==='google'?r?.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text).join(''):

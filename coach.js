@@ -85,6 +85,20 @@
     if(t==='LOGIN')return 'กรุณาออกจากระบบแล้วเข้าสู่ระบบด้วย Google อีกครั้ง';
     if(t==='OWNER')return 'บัญชีนี้ยังไม่มีสิทธิ์ใช้แชท AI ตรวจบัญชีเจ้าของใน Cloudflare';
     if(t.includes('429'))return 'โควตา AI เต็ม ลองใหม่ภายหลังหรือเปลี่ยนผู้ให้บริการ';
+    if(t.startsWith('GEMINI_')){
+      const hints={
+        MISSING:'Cloudflare ยังอ่าน GEMINI_API_KEY ไม่ได้ ตรวจ Secret ใน Production แล้ว Deploy ใหม่',
+        MODEL:'ตรวจรูปแบบชื่อโมเดลใน GEMINI_MODEL หรือเอาค่านี้ออกเพื่อใช้ค่าเริ่มต้น',
+        KEY:'Google ไม่ยอมรับคีย์ ตรวจคีย์จาก Google AI Studio ที่บันทึกใน Cloudflare',
+        DISABLED:'ตรวจว่าโปรเจกต์ของคีย์เปิดใช้ Generative Language API แล้ว',
+        RESTRICTED:'ข้อจำกัดของคีย์ไม่อนุญาตคำขอจากเซิร์ฟเวอร์ ตรวจการตั้งค่าคีย์ใน Google Cloud',
+        ACCESS:'Google ปฏิเสธสิทธิ์ ตรวจสถานะโปรเจกต์และคีย์ใน Google AI Studio',
+        NOT_FOUND:'ไม่พบโมเดลหรือรุ่นนี้ไม่รองรับ generateContent ตรวจ GEMINI_MODEL ใน Cloudflare',
+        PRECONDITION:'ตรวจเงื่อนไขการใช้งานและสิทธิ์แผนฟรีใน Google AI Studio',
+        REQUEST:'Google ปฏิเสธคำขอ ตรวจชื่อโมเดลและการตั้งค่า Gemini'
+      };
+      return (hints[t.slice(7).replace(/_\d+$/,'')]||hints.REQUEST)+' ('+t+')';
+    }
     if(/CONFIG|API_40/.test(t))return 'ผู้ช่วยนี้ยังไม่พร้อม ตรวจ Secret และชื่อโมเดลใน Cloudflare หรือเลือกผู้ช่วยอื่น';
     return 'ติดต่อครูไม่ได้ในตอนนี้ ลองส่งข้อความอีกครั้งได้เลย';
   }
