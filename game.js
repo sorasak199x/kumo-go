@@ -25,7 +25,8 @@ for(let j of near(i))if(a[j]==3-c){let g=group(a,j);if(!g.air.size)for(let k of 
 let g=group(a,i);if(!g.air.size)return 'ลงตรงนี้ไม่ได้ เพราะหมากของเราจะไม่มีลมหายใจและจับคู่ต่อสู้ไม่ได้'
 if(taken&&hist.some(h=>h.b.join('')==a.join('')))return 'กฎห้ามซ้ำตำแหน่ง ลองเดินที่อื่นก่อนจับกลับนะ'
 return {a,taken,g}}
-function clear(){clearTimeout(timer);b=Array(n*n).fill(0);cap=[0,0,0];passes=0;last=mark=-1;hist=[];busy=done=false}
+let generation=0;
+function clear(){generation++;clearTimeout(timer);b=Array(n*n).fill(0);cap=[0,0,0];passes=0;last=mark=-1;hist=[];busy=done=false}
 function lesson(j){idx=j;study=true;n=9;clear();let l=lessons[j];l[2].forEach(i=>b[i]=1);l[3].forEach(i=>b[i]=2);render(l[1])}
 function start(){study=false;n=chosen;clear();pop.close();render('คุณถือหมากดำและเดินก่อน ลองเริ่มใกล้มุมเพื่อสร้างพื้นที่ ถ้าไม่แน่ใจ กดขอคำแนะนำได้เลย')}
 function restart(){if(study)lesson(idx);else modal('เริ่มกระดานใหม่','เกมปัจจุบันจะเริ่มใหม่ในขนาดเดิม','เริ่มใหม่',start)}
@@ -59,19 +60,78 @@ function apply(i,c,r){save();mark=-1;last=i;if(i<0){passes++;return}passes=0;b=r
 function move(i){let r=trial(i,1);if(typeof r=='string')return $('msg').textContent=r
 if(study&&i!=lessons[idx][4]){let target=[40,40,39,40,0,39][idx],a=group(r.a,target).air.size
 return $('msg').textContent=pos(i)+' ยังไม่ตรงโจทย์ '+(idx==2?'ลองหาจุดที่อยู่ติดกับหมากดำทั้งสองเม็ด':idx==5?'ลองแบ่งช่องว่างให้ซ้ายกับขวาแยกจากกัน':(idx==1?'ดำ':'ขาว')+' ยังเหลือลมหายใจ '+a+' จุด ลองอีกครั้งนะ')}
-apply(i,1,r);if(study){done=true;if(!cleared.includes(idx))cleared.push(idx);try{localStorage['kumoV1:'+window.kumoSession.uid]=JSON.stringify(cleared)}catch{}render(lessons[idx][5])}else respond()}
-function back(){if(!hist.length)return;clearTimeout(timer);let h=hist.splice(study?0:Math.floor((hist.length-1)/2)*2)[0];({b,last,cap,passes}=h);busy=done=false;mark=-1;render(study?lessons[idx][1]:'กลับมาที่ตาของคุณ ลองเดินอีกทางได้เลย')}
+apply(i,1,r);if(study){done=true;if(!cleared.includes(idx))cleared.push(idx);try{localStorage['kumoV1:'+window.kumoSession.uid]=JSON.stringify(cleared)}catch{}syncLessons();render(lessons[idx][5])}else respond()}
+function back(){generation++;if(!hist.length)return;clearTimeout(timer);let h=hist.splice(study?0:Math.floor((hist.length-1)/2)*2)[0];({b,last,cap,passes}=h);busy=done=false;mark=-1;render(study?lessons[idx][1]:'กลับมาที่ตาของคุณ ลองเดินอีกทางได้เลย')}
 function candidates(c){let out=[];b.forEach((v,i)=>{if(v)return;let r=trial(i,c);if(typeof r=='string')return
 let adj=near(i),own=adj.filter(j=>b[j]==c),enemy=adj.filter(j=>b[j]==3-c),safe=r.g.air.size>1,save=own.some(j=>group(b,j).air.size==1)&&safe,attack=enemy.some(j=>r.a[j]&&group(r.a,j).air.size==1),eye=own.length==adj.length,edge=Math.min(i%n,n-1-i%n,Math.floor(i/n),n-1-Math.floor(i/n)),space=!own.length&&!enemy.length
 let score=r.taken*32+save*24+attack*9+(own.length>=2?2:0)+enemy.length*1.3+(safe?0:-19)-(eye?40:0)+(space?4:0)-Math.abs(edge-(n<13?2:3))*.8+Math.random()*2
 out.push({i,r,score,why:r.taken?'จับหมากได้ '+r.taken+' เม็ด':save?'ช่วยกลุ่มที่เหลือลมหายใจเดียว':attack?'บีบกลุ่มคู่ต่อสู้ให้เหลือลมหายใจเดียว':own.length?'ต่อหมากกับกลุ่มของเรา':enemy.length?'เข้าประชิดหมากคู่ต่อสู้':'ขยายไปยังจุดว่างที่ยังไม่มีหมากติดกัน'})});return out.sort((a,b)=>b.score-a.score)}
 function hint(){if(study){mark=lessons[idx][4];$('msg').textContent='ลองแตะวงเขียวที่ '+pos(mark)+' แล้วสังเกตว่ากลุ่มหมากเปลี่ยนไปอย่างไร'}else{let x=candidates(1)[0];if(!x||x.score<0)return $('msg').textContent='ลองผ่านตา ถ้ายังมีหมากตายในพื้นที่ให้จับออกก่อนนะ';mark=x.i;$('msg').textContent='ลอง '+pos(mark)+' เพื่อ'+x.why+' หลังเดินจะมีลมหายใจ '+x.r.g.air.size+' จุด'}draw()}
 function skip(){if(study||busy||done)return;apply(-1,1);respond()}
-function respond(){if(passes>=2)return finish();busy=true;render('สังเกตว่าหมากขาวจะตอบตรงไหน');timer=setTimeout(()=>{let list=candidates(2),x=list[0];if(!level&&Math.random()<.55)x=list[Math.floor(Math.random()*Math.min(9,list.length))]
+function respond(){if(passes>=2)return finish();busy=true;render('สังเกตว่าหมากขาวจะตอบตรงไหน');const token=++generation;
+timer=setTimeout(async()=>{
+let x;
+try{
+ if(Date.now()<retryBot||hist.length>800)throw Error('local');
+ const answer=await cloudCall('kumoMove',{n,b,level,passes,history:hist.map(h=>h.b.join(''))},4800);
+ if(token!==generation)return;
+ if(!Number.isInteger(answer.i)||answer.i< -1||answer.i>=b.length)throw Error('move');
+ if(answer.i>=0){
+   const r=trial(answer.i,2);
+   if(typeof r==='string')throw Error('illegal');
+   x={i:answer.i,r,why:answer.why,score:Infinity};
+ }
+ $('botMode').textContent='บอทบน Firebase';
+}catch{
+ if(token!==generation)return;
+ retryBot=Date.now()+60000;
+ $('botMode').textContent='บอทในเครื่อง';
+ let list=candidates(2);x=list[0];if(!level&&Math.random()<.55)x=list[Math.floor(Math.random()*Math.min(9,list.length))]
+}
 busy=false;if(!x||x.score<0||(passes&&hist.length>n&&x.score<8)){apply(-1,2);if(passes>=2)return finish();return render('บอทผ่านแล้ว ถ้าพอใจกับพื้นที่ กดผ่านตาเพื่อจบเกม')}
 apply(x.i,2,x.r);let danger=b.findIndex((c,i)=>c==1&&group(b,i).air.size==1);render('ขาวเดิน '+pos(x.i)+' '+(danger>=0?'ระวัง! กลุ่มดำที่ '+pos(danger)+' เหลือลมหายใจเดียว':x.why+' ลองมองหาจุดที่คุณอยากป้องกัน'))},520)}
 function finish(){done=true;let score=[0,0,6.5],seen=new Set;b.forEach((c,i)=>{if(c){score[c]++;return}if(seen.has(i))return;let region=new Set([i]),border=new Set;for(let j of region){seen.add(j);for(let k of near(j))if(b[k])border.add(b[k]);else region.add(k)}if(border.size==1)score[[...border][0]]+=region.size});render('ดำ '+score[1]+' · ขาว '+score[2]+' (รวมแต้มชดเชย) '+(score[1]>score[2]?'คุณ':'บอท')+'ชนะ '+Math.abs(score[1]-score[2])+' แต้ม')}
 function modal(title,body,btn,fn){pop.innerHTML='<div class="row"><h2>'+title+'</h2><button aria-label="ปิด" onclick="pop.close()">✕</button></div><p>'+body+'</p><button class="primary">'+btn+'</button>';pop.lastElementChild.onclick=fn;pop.showModal()}
 function setup(){let size=study?9:n;modal('เล่นกับบอท','เลือกขนาดกระดาน<div id="sizes"></div><p>ระดับบอท <select id="level"><option value="0">มือใหม่</option><option value="1">ฝึกกลยุทธ์</option></select></p><small>คุณเล่นสีดำ เริ่มเกมใหม่จะแทนที่กระดานเดิม</small>','เริ่มเล่น',()=>{chosen=size;level=+$('level').value;start()});$('level').value=level;for(let j=9;j<=19;j+=2){let el=document.createElement('button');el.textContent=j+' × '+j;el.classList.toggle('active',j==size);el.onclick=()=>{pop.querySelector('.active')?.classList.remove('active');el.classList.add('active');size=j};$('sizes').append(el)}}
 function guide(){modal('วิธีเล่นหมากล้อม','แตะจุดตัดเพื่อวางหมาก ดำเดินก่อน สลับกับขาวคนละเม็ด หมากที่ติดกันตามเส้นถือว่าเป็นกลุ่มเดียวกัน<p>ล้อมจุดว่างที่ติดกลุ่มคู่ต่อสู้ให้ครบทุกด้านเพื่อจับ ห้ามเดินจนกลุ่มตัวเองไม่มีลมหายใจ เว้นแต่จะจับอีกฝ่ายได้ และห้ามทำให้กระดานซ้ำตำแหน่งเดิม</p><p>ในโหมดประลอง พยายามล้อมพื้นที่ให้มากกว่าอีกฝ่าย จับหมากตายออกก่อนผ่านติดกันสองตา ระบบนับหมากที่เหลือและจุดว่างที่ล้อมไว้ สีขาวได้เพิ่ม 6.5 แต้ม</p>','เข้าใจแล้ว',()=>pop.close())}
-lesson(0)
+
+let retryBot=0;
+async function cloudCall(name,data,timeout=10000){
+ const {app,sdk}=window.kumoSession;
+ let alarm;
+ try{
+   return await Promise.race([
+     import(sdk+'firebase-functions.js').then(async fn=>{
+       const call=fn.httpsCallable(fn.getFunctions(app,'asia-southeast1'),name,{timeout});
+       return (await call(data)).data;
+     }),
+     new Promise((_,reject)=>{alarm=setTimeout(()=>reject(Error('timeout')),timeout)})
+   ]);
+ }finally{clearTimeout(alarm)}
+}
+let syncing=false, pendingSync=false;
+async function syncLessons(){
+ if(syncing){pendingSync=true;return}
+ syncing=true;
+ $('cloudState').textContent='กำลังซิงก์บทเรียน…';
+ try{
+   const result=await cloudCall('kumoProgress',{lessons:[...cleared]});
+   if(!Array.isArray(result.lessons))throw Error('format');
+   const merged=[...new Set([...cleared,...result.lessons])].filter(v=>Number.isInteger(v)&&v>=0&&v<6);
+   if(merged.length!==cleared.length){
+     cleared=merged;
+     try{localStorage['kumoV1:'+window.kumoSession.uid]=JSON.stringify(cleared)}catch{}
+     if(study)render($('msg').textContent);
+   }
+   $('cloudState').textContent='ซิงก์บทเรียนแล้ว';
+ }catch{
+   $('cloudState').textContent='ยังไม่ซิงก์ · ลองอีกครั้ง';
+ }finally{
+   syncing=false;
+   if(pendingSync){pendingSync=false;syncLessons()}
+ }
+}
+$('cloudState').onclick=syncLessons;
+window.addEventListener('online',()=>{retryBot=0;syncLessons()});
+lesson(0);
+syncLessons();

@@ -1,0 +1,7 @@
+server/hosting/
+server/functions/node_modules/
+**/.firebase/
+**/.env*
+**/.secret.local
+**/*-debug.log
+**/*firebase-adminsdk*.json

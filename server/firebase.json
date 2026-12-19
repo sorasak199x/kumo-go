@@ -1,1 +1,12 @@
-{"functions":{"source":"functions","runtime":"nodejs22","ignore":["node_modules",".git","*.log",".env*","*.local"]}}
+{
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22",
+    "ignore": ["node_modules", ".git", "*.log", ".env*", "*.local"]
+  },
+  "hosting": {
+    "public": "hosting",
+    "ignore": ["**/.*", "**/node_modules/**"],
+    "headers": [{"source":"**","headers":[{"key":"Cache-Control","value":"no-cache"}]}]
+  }
+}

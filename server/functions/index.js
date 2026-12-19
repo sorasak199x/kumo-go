@@ -15,9 +15,10 @@ exports.kumoCoach=onCall({region:'asia-southeast1',secrets:[settings],maxInstanc
   let cfg;
   try{cfg=JSON.parse(settings.value())}catch{throw new HttpsError('failed-precondition','CONFIG')}
   if(!cfg?.ownerUid||req.auth.uid!==cfg.ownerUid)throw new HttpsError('permission-denied','OWNER');
-  const {provider,prompt}=req.data||{};
-  if(typeof provider!=='string'||!Object.hasOwn(urls,provider)||typeof prompt!=='string'||!prompt.trim()||prompt.length>32000)
+  const {provider,prompt:input}=req.data||{};
+  if(typeof provider!=='string'||!Object.hasOwn(urls,provider)||typeof input!=='string'||!input.trim()||input.length>32000)
     throw new HttpsError('invalid-argument','INPUT');
+  const prompt='คุณคือครูคุโมะ สอนโกะเป็นภาษาไทย ใช้ตำแหน่งหมากที่ให้ และบอกเมื่อข้อมูลไม่พอ\n'+input;
   const {key,model}=cfg[provider]||{};
   if(typeof key!=='string'||!key.trim()||typeof model!=='string'||!/^[-a-zA-Z0-9_.:]{1,110}$/.test(model))
     throw new HttpsError('failed-precondition','CONFIG');
@@ -42,4 +43,40 @@ exports.kumoCoach=onCall({region:'asia-southeast1',secrets:[settings],maxInstanc
     provider==='claude'?r?.content?.filter(p=>p.type==='text').map(p=>p.text).join(''):r?.choices?.[0]?.message?.content;
   if(typeof text!=='string'||!text.trim())throw new HttpsError('unavailable','EMPTY');
   return {text,model};
+});
+
+const {getFirestore}=require('firebase-admin/firestore');
+const choose=require('./bot');
+const common={region:'asia-southeast1',maxInstances:2,concurrency:8,timeoutSeconds:20};
+function player(req){
+  if(!req.auth?.uid||req.auth.token.firebase?.sign_in_provider!=='google.com')
+    throw new HttpsError('unauthenticated','LOGIN');
+  return req.auth.uid;
+}
+exports.kumoMove=onCall(common,req=>{
+  player(req);
+  const {n,b,level,passes,history}=req.data||{};
+  if(![9,11,13,15,17,19].includes(n)||!Array.isArray(b)||b.length!==n*n||
+    !b.every(v=>[0,1,2].includes(v))||![0,1].includes(level)||![0,1].includes(passes)||
+    !Array.isArray(history)||history.length>800||
+    !history.every(v=>typeof v==='string'&&v.length===n*n&&/^[012]+$/.test(v)))
+      throw new HttpsError('invalid-argument','BOARD');
+  return choose({n,b,level,passes,history});
+});
+exports.kumoProgress=onCall(common,async req=>{
+  const uid=player(req);
+  const input=req.data?.lessons;
+  const valid=i=>Number.isInteger(i)&&i>=0&&i<6;
+  if(!Array.isArray(input)||input.length>6||!input.every(valid))
+    throw new HttpsError('invalid-argument','LESSONS');
+  const db=getFirestore();
+  const ref=db.collection('kumoProgress').doc(uid);
+  return db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    const saved=snap.data()?.lessons;
+    const prior=Array.isArray(saved)?saved.filter(valid):[];
+    const lessons=[...new Set([...prior,...input])].sort((a,b)=>a-b);
+    if(lessons.some(i=>!prior.includes(i)))tx.set(ref,{lessons},{merge:true});
+    return {lessons};
+  });
 });
