@@ -40,7 +40,7 @@
 - ล็อกอินหน้าเกมแล้วคัดลอก UID จาก Firebase → Authentication → Users แถวอีเมลของคุณ ห้ามใช้ Project ID หรือ App ID แทน
 - เปิด Cloudflare → Workers & Pages → โปรเจกต์เกม → Settings → Variables and Secrets เลือก Production เพิ่ม OWNER_UID ชนิด Text ใส่ UID ที่ได้ กดบันทึก
 - เพิ่มคีย์เฉพาะเจ้าที่ต้องการ เลือกชนิด Secret หรือ Encrypt เท่านั้น และวางค่าโดยไม่ใส่เครื่องหมายคำพูด ห้ามวางใน GitHub แชท หรือภาพหน้าจอ ไม่ต้องตั้งค่า Preview
-- Gemini ใช้ GEMINI_KEY จาก https://aistudio.google.com/apikey เลือกคีย์สำหรับ Gemini Developer API ดูโควตาฟรีและสถานะเรียกเก็บเงินก่อนใช้งาน ไม่ใช้ apiKey ใน firebase-config.js
+- Gemini ใช้ GEMINI_API_KEY หรือ GEMINI_KEY (ถ้ามีทั้งสองตัว ระบบใช้ GEMINI_KEY ก่อน) จาก https://aistudio.google.com/apikey เลือกคีย์สำหรับ Gemini Developer API ดูโควตาฟรีและสถานะเรียกเก็บเงินก่อนใช้งาน ไม่ใช้ apiKey ใน firebase-config.js
 - OpenAI ใช้ OPENAI_KEY จาก https://platform.openai.com/api-keys
 - Claude ใช้ CLAUDE_KEY จาก https://platform.claude.com/
 - DeepSeek ใช้ DEEPSEEK_KEY จาก https://platform.deepseek.com/api_keys

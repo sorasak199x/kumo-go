@@ -19,6 +19,11 @@ assert.equal(count,0);
 const auto={...payload,provider:'auto'};
 assert.equal((await post(auto,{OWNER_UID:'user'})).status,400);
 assert.equal((await (await post(auto,{OWNER_UID:'user',OPENAI_KEY:'fake'})).json()).provider,'openai');
+assert.equal((await post(payload,{GEMINI_API_KEY:'fake',OWNER_UID:'other'})).status,403);
+for(const data of [auto,payload]){
+ const result=await post(data,{GEMINI_API_KEY:'fake',OWNER_UID:'user'});
+ assert.equal((await result.json()).provider,'google');
+}
 for(let provider of ['google','openai','claude','deepseek']){
  const res=await post({...payload,provider},{OWNER_UID:'user',GEMINI_KEY:'fake',OPENAI_KEY:'fake',DEEPSEEK_KEY:'fake',CLAUDE_KEY:'fake'});
  assert.equal((await res.json()).text,'ok');

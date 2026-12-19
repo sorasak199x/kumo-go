@@ -39,7 +39,7 @@ const urls={
 };
 async function coach({provider,prompt:input},env){
   const cfg={
-    google:{key:env.GEMINI_KEY,model:env.GEMINI_MODEL||'gemini-3.5-flash-lite'},
+    google:{key:env.GEMINI_KEY?.trim()||env.GEMINI_API_KEY?.trim(),model:env.GEMINI_MODEL||'gemini-3.5-flash-lite'},
     openai:{key:env.OPENAI_KEY,model:env.OPENAI_MODEL||'gpt-4.1-mini'},
     claude:{key:env.CLAUDE_KEY,model:env.CLAUDE_MODEL||'claude-haiku-5-5'},
     deepseek:{key:env.DEEPSEEK_KEY,model:env.DEEPSEEK_MODEL||'deepseek-flash'}
