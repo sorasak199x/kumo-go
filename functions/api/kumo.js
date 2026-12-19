@@ -44,6 +44,10 @@ async function coach({provider,prompt:input},env){
     claude:{key:env.CLAUDE_KEY,model:env.CLAUDE_MODEL||'claude-haiku-5-5'},
     deepseek:{key:env.DEEPSEEK_KEY,model:env.DEEPSEEK_MODEL||'deepseek-flash'}
   };
+  if(provider==='auto'){
+    provider=Object.keys(cfg).find(name=>cfg[name].key?.trim());
+    if(!provider)return json({error:'CONFIG'},400);
+  }
   if(typeof provider!=='string'||!Object.hasOwn(urls,provider)||typeof input!=='string'||!input.trim()||input.length>32000)
     return json({error:'INPUT'},400);
   const prompt='คุณคือครูคุโมะ สอนโกะเป็นภาษาไทย ใช้ตำแหน่งหมากที่ให้ และบอกเมื่อข้อมูลไม่พอ\n'+input;
@@ -70,5 +74,5 @@ async function coach({provider,prompt:input},env){
   const text=provider==='google'?r?.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text).join(''):
     provider==='claude'?r?.content?.filter(p=>p.type==='text').map(p=>p.text).join(''):r?.choices?.[0]?.message?.content;
   if(typeof text!=='string'||!text.trim())return json({error:'EMPTY'},502);
-  return json({text,model});
+  return json({text,model,provider});
 }

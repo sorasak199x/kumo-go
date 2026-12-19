@@ -25,13 +25,13 @@ for(let j of near(i))if(a[j]==3-c){let g=group(a,j);if(!g.air.size)for(let k of 
 let g=group(a,i);if(!g.air.size)return 'ลงตรงนี้ไม่ได้ เพราะหมากของเราจะไม่มีลมหายใจและจับคู่ต่อสู้ไม่ได้'
 if(taken&&hist.some(h=>h.b.join('')==a.join('')))return 'กฎห้ามซ้ำตำแหน่ง ลองเดินที่อื่นก่อนจับกลับนะ'
 return {a,taken,g}}
-let generation=0;
-function clear(){generation++;clearTimeout(timer);b=Array(n*n).fill(0);cap=[0,0,0];passes=0;last=mark=-1;hist=[];busy=done=false}
+let generation=0,roundId=0;
+function clear(){roundId++;generation++;clearTimeout(timer);b=Array(n*n).fill(0);cap=[0,0,0];passes=0;last=mark=-1;hist=[];busy=done=false}
 function lesson(j){idx=j;study=true;n=9;clear();let l=lessons[j];l[2].forEach(i=>b[i]=1);l[3].forEach(i=>b[i]=2);render(l[1])}
 function start(){study=false;n=chosen;clear();pop.close();render('คุณถือหมากดำและเดินก่อน ลองเริ่มใกล้มุมเพื่อสร้างพื้นที่ ถ้าไม่แน่ใจ กดขอคำแนะนำได้เลย')}
 function restart(){if(study)lesson(idx);else modal('เริ่มกระดานใหม่','เกมปัจจุบันจะเริ่มใหม่ในขนาดเดิม','เริ่มใหม่',start)}
 function render(message){
-$("ask").disabled=busy;
+
 $('learn').classList.toggle('selected',study);$('play').classList.toggle('selected',!study)
 $('turn').textContent=done?study?'ผ่านบทเรียนแล้ว':'จบเกม':busy?'บอทกำลังคิด…':'ตาคุณ · หมากดำ'
 document.querySelector('.dot').classList.toggle('white',busy)
@@ -44,7 +44,7 @@ $('msg').textContent=message
 $('action').innerHTML=icon(done?'next':'hint')+(done?study&&idx<5?'บทเรียนถัดไป':'เริ่มประลองใหม่':study?'ขอคำใบ้':'ขอคำแนะนำ')
 $('action').disabled=busy;$('action').onclick=done?study&&idx<5?()=>lesson(idx+1):setup:hint
 $('list').innerHTML=study?'<div class="row"><h2>เส้นทางฝึกฝน</h2><small>'+cleared.length+' / 6 บท</small></div><progress value="'+cleared.length+'" max="6"></progress>'+lessons.map((l,j)=>'<button class="entry '+(j==idx?'active ':'')+(cleared.includes(j)?'done':'')+'" onclick="lesson('+j+')"><i>'+(cleared.includes(j)?'✓':j+1)+'</i>'+l[0]+'<span>›</span></button>').join(''):'<h2>หมากที่จับได้</h2><p class="row"><span>คุณ (ดำ)　'+cap[1]+'</span><span>บอท (ขาว)　'+cap[2]+'</span></p><small>นับพื้นที่รวมหมากบนกระดาน ขาวได้แต้มชดเชย 6.5 แต้ม ผ่านติดกันสองครั้งเพื่อจบเกม เล่นจับหมากตายออกให้หมดก่อนนับ</small><button class="primary" onclick="setup()">ตั้งค่ากระดานใหม่</button>'
-draw()}
+draw();window.chatUpdate?.()}
 function draw(){let s='<svg id="grid" viewBox="0 0 '+(n+1)+' '+(n+1)+'">',dots=n==9?[2,6]:n<15?[3,n-4]:[3,(n-1)/2,n-4]
 for(let i=1;i<=n;i++){s+='<path stroke="#54381e" stroke-width="'+(n>13?.044:.029)+'" d="M1 '+i+'H'+n+'M'+i+' 1V'+n+'"/><g fill="#724825" font-family="Arial" font-size="'+(n>13?.46:.31)+'" text-anchor="middle"><text x="'+i+'" y=".61">'+pos(i-1)[0]+'</text><text x=".46" y="'+(i+.12)+'">'+(n-i+1)+'</text></g>'}
 for(let i of dots)for(let j of dots)s+='<circle cx="'+(i+1)+'" cy="'+(j+1)+'" r=".084" fill="#422915"/>'
@@ -56,7 +56,7 @@ function unghost(){board.querySelector('.ghost')?.remove()}
 board.onpointerleave=unghost;board.onpointermove=e=>{unghost();let i=point(e);if(e.pointerType=='mouse'&&!done&&!busy&&i>=0&&!b[i]&&i!=mark)stone(i,'ghost')}
 board.onclick=e=>{let i=point(e);if(i>=0&&!done&&!busy)move(i)}
 function save(){hist.push({b,last,cap:cap.slice(),passes})}
-function apply(i,c,r){save();mark=-1;last=i;if(i<0){passes++;return}passes=0;b=r.a;cap[c]+=r.taken;tick()}
+function apply(i,c,r,reason=""){save();hist[hist.length-1].move={i,c,reason,taken:r?.taken||0};mark=-1;last=i;if(i<0){passes++;return}passes=0;b=r.a;cap[c]+=r.taken;tick()}
 function move(i){let r=trial(i,1);if(typeof r=='string')return $('msg').textContent=r
 if(study&&i!=lessons[idx][4]){let target=[40,40,39,40,0,39][idx],a=group(r.a,target).air.size
 return $('msg').textContent=pos(i)+' ยังไม่ตรงโจทย์ '+(idx==2?'ลองหาจุดที่อยู่ติดกับหมากดำทั้งสองเม็ด':idx==5?'ลองแบ่งช่องว่างให้ซ้ายกับขวาแยกจากกัน':(idx==1?'ดำ':'ขาว')+' ยังเหลือลมหายใจ '+a+' จุด ลองอีกครั้งนะ')}
@@ -88,8 +88,8 @@ try{
  $('botMode').textContent='บอทในเครื่อง';
  let list=candidates(2);x=list[0];if(!level&&Math.random()<.55)x=list[Math.floor(Math.random()*Math.min(9,list.length))]
 }
-busy=false;if(!x||x.score<0||(passes&&hist.length>n&&x.score<8)){apply(-1,2);if(passes>=2)return finish();return render('บอทผ่านแล้ว ถ้าพอใจกับพื้นที่ กดผ่านตาเพื่อจบเกม')}
-apply(x.i,2,x.r);let danger=b.findIndex((c,i)=>c==1&&group(b,i).air.size==1);render('ขาวเดิน '+pos(x.i)+' '+(danger>=0?'ระวัง! กลุ่มดำที่ '+pos(danger)+' เหลือลมหายใจเดียว':x.why+' ลองมองหาจุดที่คุณอยากป้องกัน'))},520)}
+busy=false;if(!x||x.score<0||(passes&&hist.length>n&&x.score<8)){apply(-1,2,null,'ไม่มีตาที่ได้คะแนนถึงเกณฑ์ของบอท');if(passes>=2)return finish();return render('บอทผ่านแล้ว ถ้าพอใจกับพื้นที่ กดผ่านตาเพื่อจบเกม')}
+apply(x.i,2,x.r,x.why);let danger=b.findIndex((c,i)=>c==1&&group(b,i).air.size==1);render('ขาวเดิน '+pos(x.i)+' '+(danger>=0?'ระวัง! กลุ่มดำที่ '+pos(danger)+' เหลือลมหายใจเดียว':x.why+' ลองมองหาจุดที่คุณอยากป้องกัน'))},520)}
 function finish(){done=true;let score=[0,0,6.5],seen=new Set;b.forEach((c,i)=>{if(c){score[c]++;return}if(seen.has(i))return;let region=new Set([i]),border=new Set;for(let j of region){seen.add(j);for(let k of near(j))if(b[k])border.add(b[k]);else region.add(k)}if(border.size==1)score[[...border][0]]+=region.size});render('ดำ '+score[1]+' · ขาว '+score[2]+' (รวมแต้มชดเชย) '+(score[1]>score[2]?'คุณ':'บอท')+'ชนะ '+Math.abs(score[1]-score[2])+' แต้ม')}
 function modal(title,body,btn,fn){pop.innerHTML='<div class="row"><h2>'+title+'</h2><button aria-label="ปิด" onclick="pop.close()">✕</button></div><p>'+body+'</p><button class="primary">'+btn+'</button>';pop.lastElementChild.onclick=fn;pop.showModal()}
 function setup(){let size=study?9:n;modal('เล่นกับบอท','เลือกขนาดกระดาน<div id="sizes"></div><p>ระดับบอท <select id="level"><option value="0">มือใหม่</option><option value="1">ฝึกกลยุทธ์</option></select></p><small>คุณเล่นสีดำ เริ่มเกมใหม่จะแทนที่กระดานเดิม</small>','เริ่มเล่น',()=>{chosen=size;level=+$('level').value;start()});$('level').value=level;for(let j=9;j<=19;j+=2){let el=document.createElement('button');el.textContent=j+' × '+j;el.classList.toggle('active',j==size);el.onclick=()=>{pop.querySelector('.active')?.classList.remove('active');el.classList.add('active');size=j};$('sizes').append(el)}}

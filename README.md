@@ -37,7 +37,7 @@
 
 ## 6 • แชทส่วนตัวกับครูคุโมะ (เลือกทำ)
 
-- ล็อกอินหน้าเกม กดถามครูคุโมะ คัดลอก UID ของคุณ เทียบได้จาก Firebase → Authentication → Users แถวอีเมลของคุณ ห้ามใช้ Project ID หรือ App ID แทน
+- ล็อกอินหน้าเกมแล้วคัดลอก UID จาก Firebase → Authentication → Users แถวอีเมลของคุณ ห้ามใช้ Project ID หรือ App ID แทน
 - เปิด Cloudflare → Workers & Pages → โปรเจกต์เกม → Settings → Variables and Secrets เลือก Production เพิ่ม OWNER_UID ชนิด Text ใส่ UID ที่ได้ กดบันทึก
 - เพิ่มคีย์เฉพาะเจ้าที่ต้องการ เลือกชนิด Secret หรือ Encrypt เท่านั้น และวางค่าโดยไม่ใส่เครื่องหมายคำพูด ห้ามวางใน GitHub แชท หรือภาพหน้าจอ ไม่ต้องตั้งค่า Preview
 - Gemini ใช้ GEMINI_KEY จาก https://aistudio.google.com/apikey เลือกคีย์สำหรับ Gemini Developer API ดูโควตาฟรีและสถานะเรียกเก็บเงินก่อนใช้งาน ไม่ใช้ apiKey ใน firebase-config.js
@@ -47,7 +47,7 @@
 - หากต้องเปลี่ยนรุ่น เพิ่ม Text ชื่อ GEMINI_MODEL, OPENAI_MODEL, CLAUDE_MODEL หรือ DEEPSEEK_MODEL แล้วใส่รหัสรุ่นที่บัญชีรองรับตามลำดับ ค่าตั้งต้นอยู่ใน functions/api/kumo.js
 - ไปที่ Deployments เลือกการเผยแพร่ Production ล่าสุด กดเมนู … → Retry deployment หรือสร้าง deployment ใหม่โดย commit การแก้ README.md แล้วรอ Success
 - เปิดเกม เลือกผู้ให้บริการที่เพิ่มแล้วกดทดสอบการเชื่อมต่อ ปุ่มนี้ส่งคำขอจริงและอาจเสียเงิน ตั้งงบและโควตาที่ผู้ให้บริการก่อนใช้งาน หากไม่ต้องการค่าใช้จ่ายให้ข้ามขั้นตอนนี้
-- เฉพาะบัญชี OWNER_UID ใช้แชทได้ ทุกบัญชี Google ที่เข้าเกมได้ใช้บอทและซิงก์บทเรียนของตนเองได้ คำถาม ตำแหน่งหมากและบริบทแชทล่าสุดจะส่งผ่าน Cloudflare ไปยังผู้ให้บริการที่เลือก
+- เฉพาะบัญชี OWNER_UID ใช้แชทได้ ทุกบัญชี Google ที่เข้าเกมได้ใช้บอทและซิงก์บทเรียนของตนเองได้ คำถาม ตำแหน่งหมากและบริบทแชทสูงสุด 5 คู่ข้อความล่าสุดจะส่งผ่าน Cloudflare ไปยังผู้ให้บริการที่เลือก
 
 ## แก้ปัญหา
 
@@ -65,3 +65,5 @@ https://firebase.google.com/docs/firestore/quotas
 https://developers.cloudflare.com/pages/get-started/git-integration/
 https://developers.cloudflare.com/pages/functions/bindings/
 https://developers.cloudflare.com/pages/functions/pricing/
+
+แชทอยู่ข้างกระดานและย่อได้ บนมือถือแชทอยู่ใต้กระดาน คำอธิบายอัตโนมัติใช้ผลตาเดินของบอทโดยไม่เรียก AI เพิ่ม หากต้องการวิเคราะห์เพิ่มให้กด “ทำไมเดินตานี้?” ข้อความอ้างอิงกระดานเมื่อกดส่งและเก็บในหน่วยความจำจนเปลี่ยนบทหรือเริ่มเกมใหม่
