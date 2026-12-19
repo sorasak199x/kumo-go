@@ -81,7 +81,7 @@ try{
    if(typeof r==='string')throw Error('illegal');
    x={i:answer.i,r,why:answer.why,score:Infinity};
  }
- $('botMode').textContent='บอทบน Firebase';
+ $('botMode').textContent='บอทบน Cloudflare';
 }catch{
  if(token!==generation)return;
  retryBot=Date.now()+60000;
@@ -96,15 +96,31 @@ function setup(){let size=study?9:n;modal('เล่นกับบอท','เ�
 function guide(){modal('วิธีเล่นหมากล้อม','แตะจุดตัดเพื่อวางหมาก ดำเดินก่อน สลับกับขาวคนละเม็ด หมากที่ติดกันตามเส้นถือว่าเป็นกลุ่มเดียวกัน<p>ล้อมจุดว่างที่ติดกลุ่มคู่ต่อสู้ให้ครบทุกด้านเพื่อจับ ห้ามเดินจนกลุ่มตัวเองไม่มีลมหายใจ เว้นแต่จะจับอีกฝ่ายได้ และห้ามทำให้กระดานซ้ำตำแหน่งเดิม</p><p>ในโหมดประลอง พยายามล้อมพื้นที่ให้มากกว่าอีกฝ่าย จับหมากตายออกก่อนผ่านติดกันสองตา ระบบนับหมากที่เหลือและจุดว่างที่ล้อมไว้ สีขาวได้เพิ่ม 6.5 แต้ม</p>','เข้าใจแล้ว',()=>pop.close())}
 
 let retryBot=0;
+async function kumoAPI(data,timeout=40000){
+ if(location.hostname.endsWith('.github.io'))throw Error('STATIC_HOST');
+ const token=await window.kumoSession.token();
+ const r=await fetch('/api/kumo',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data),signal:AbortSignal.timeout(timeout)});
+ const body=await r.json();
+ if(!r.ok)throw Error(body.error||'NETWORK');
+ return body;
+}
+async function progress(lessons){
+ const {app,sdk,uid}=window.kumoSession;
+ const fs=await import(sdk+'firebase-firestore.js');
+ const db=fs.getFirestore(app),ref=fs.doc(db,'kumoProgress',uid);
+ return fs.runTransaction(db,async tx=>{
+   const snap=await tx.get(ref);
+   const saved=snap.data()?.lessons||[];
+   const merged=[...new Set([...saved,...lessons])].sort((a,b)=>a-b);
+   if(merged.length>saved.length)tx.set(ref,{lessons:merged});
+   return {lessons:merged};
+ });
+}
 async function cloudCall(name,data,timeout=10000){
- const {app,sdk}=window.kumoSession;
  let alarm;
  try{
    return await Promise.race([
-     import(sdk+'firebase-functions.js').then(async fn=>{
-       const call=fn.httpsCallable(fn.getFunctions(app,'asia-southeast1'),name,{timeout});
-       return (await call(data)).data;
-     }),
+     name==='kumoProgress'?progress(data.lessons):kumoAPI({action:'move',...data},timeout),
      new Promise((_,reject)=>{alarm=setTimeout(()=>reject(Error('timeout')),timeout)})
    ]);
  }finally{clearTimeout(alarm)}

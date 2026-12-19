@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {generateKeyPair,exportJWK,SignJWT} from 'jose';
+const {privateKey,publicKey}=await generateKeyPair('RS256');
+const jwk=await exportJWK(publicKey);jwk.kid='testing';
+const now=Math.floor(Date.now()/1000);
+const token=await new SignJWT({auth_time:now,firebase:{sign_in_provider:'google.com'}}).setProtectedHeader({alg:'RS256',kid:'testing'}).setIssuedAt().setSubject('user').setAudience('kumo-go').setIssuer('https://securetoken.google.com/kumo-go').setExpirationTime('2m').sign(privateKey);
+let count=0;
+globalThis.fetch=async url=>{
+ if(String(url).startsWith('https://www.googleapis.com/'))return Response.json({keys:[jwk]});
+ count++;
+ return Response.json({choices:[{message:{content:'ok'}}],candidates:[{content:{parts:[{text:'ok'}]}}],content:[{type:'text',text:'ok'}]})
+};
+const {onRequestPost}=await import('./functions/api/kumo.js');
+const post=(data,env={},jwt=token)=>onRequestPost({request:new Request('https://example.test/api/kumo',{method:'POST',headers:{authorization:'Bearer '+jwt},body:JSON.stringify(data)}),env});
+const payload={action:'coach',provider:'google',prompt:'hi'};
+assert.equal((await post(payload,{},'bad')).status,401);
+assert.equal((await post(payload)).status,403);
+assert.equal(count,0);
+for(let provider of ['google','openai','claude','deepseek']){
+ const res=await post({...payload,provider},{OWNER_UID:'user',GEMINI_KEY:'fake',OPENAI_KEY:'fake',DEEPSEEK_KEY:'fake',CLAUDE_KEY:'fake'});
+ assert.equal((await res.json()).text,'ok');
+}
+for(let n of [9,11,13,15,17,19]){
+ const b=Array(n*n).fill(0);b[0]=1;b[1]=2;
+ assert.equal((await (await post({action:'move',n,b,history:[],passes:0,level:1})).json()).i,n)
+}
+console.log('Mock auth, owner restriction, 4 coaches, 6 boards passed')

@@ -20,14 +20,11 @@
     selected=provider.value;
     key=[selected,study,idx,n,hist.length,last,b.join('')].join('/');
     memory=[];input.value='';
-    reply.textContent='ถามเรื่องหมากบนกระดานนี้ได้เลย ระบบ AI ใช้ได้เฉพาะบัญชีที่เจ้าของตั้งค่าไว้ใน KUMO_AI';
+    reply.textContent='ถามเรื่องหมากบนกระดานนี้ได้เลย ระบบ AI ใช้ได้เฉพาะบัญชีที่เจ้าของตั้งค่าไว้ใน Cloudflare';
   }
   provider.onchange=resetChat;
   async function remoteAnswer(prompt){
-    const fn=await import(sdk+'firebase-functions.js');
-    const call=fn.httpsCallable(fn.getFunctions(app,'asia-southeast1'),'kumoCoach');
-    const result=await call({prompt,provider:selected});
-    return result.data.text;
+    return (await kumoAPI({action:'coach',prompt,provider:selected})).text;
   }
   function status(){
     provider.disabled=waiting;
@@ -42,10 +39,12 @@
   };
   function explain(err){
     const t=String(err.code)+' '+String(err.message);
-      if(/OWNER|permission-denied/.test(t))return 'บัญชีนี้ไม่ได้รับสิทธิ์ ตรวจ ownerUid ใน KUMO_AI';
-      if(/CONFIG|API_40[0134]/.test(t))return 'ตรวจชื่อโมเดล คีย์ และสิทธิ์ผู้ให้บริการใน KUMO_AI จากนั้น deploy ใหม่';
-      if(!/429|resource-exhausted/.test(t))return 'ตรวจการติดตั้ง kumoCoach ที่ asia-southeast1 บัญชี Google และอินเทอร์เน็ต แล้วลองใหม่';
-      return 'คำขอเกินโควตาของผู้ให้บริการ ตรวจยอดใช้งานก่อนลองใหม่';
+    if(/STATIC_HOST/.test(t))return 'เปิดเกมผ่านลิงก์ Cloudflare Pages เพื่อใช้แชท AI บน GitHub Pages ใช้ได้เฉพาะบทเรียน คำใบ้ และบอทในเครื่อง';
+    if(/LOGIN/.test(t))return 'โปรดออกจากระบบแล้วเข้าสู่ระบบด้วย Google อีกครั้ง';
+    if(/OWNER/.test(t))return 'บัญชีนี้ยังไม่มีสิทธิ์ใช้ AI ตรวจ OWNER_UID ใน Cloudflare';
+    if(/429/.test(t))return 'ถึงขีดจำกัดการเรียกใช้ ตรวจโควตาและยอดคงเหลือของผู้ให้บริการ';
+    if(/CONFIG|API_40/.test(t))return 'ตรวจคีย์และชื่อโมเดลใน Cloudflare แล้ว Deploy ใหม่';
+    return 'ตรวจการเชื่อมต่อและการติดตั้ง Pages Functions ที่ /api/kumo';
   }
   async function request(test){
     const question=input.value.trim();

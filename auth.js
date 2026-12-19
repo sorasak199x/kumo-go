@@ -21,7 +21,7 @@
     if(!user){notice.textContent='ลงชื่อเข้าใช้เพื่อเริ่มฝึกหมากล้อม';button.disabled=false;return}
     if(session)return;
     session=user.uid;
-    window.kumoSession={app,uid:user.uid,sdk};
+    window.kumoSession={app,uid:user.uid,sdk,token:()=>user.getIdToken()};
     el('uid').textContent='UID ของคุณ • '+user.uid;
     el('account').textContent=user.email||'Google';
     const load=file=>new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=file;script.onload=resolve;script.onerror=reject;document.body.append(script)});

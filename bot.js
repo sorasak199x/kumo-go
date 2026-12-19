@@ -1,5 +1,5 @@
 // One isolated board per invocation. The client also verifies captures and superko.
-module.exports=function choose({n,b,history,passes,level}){
+export default function choose({n,b,history,passes,level}){
 const seen=new Set(history);
 function near(i){return [i%n?i-1:-1,i%n<n-1?i+1:-1,i-n,i+n].filter(j=>j>=0&&j<n*n)}
 function group(a,i){let cells=new Set([i]),air=new Set;for(let j of cells)for(let k of near(j)){if(!a[k])air.add(k);else if(a[k]==a[i])cells.add(k)}return {cells,air}}

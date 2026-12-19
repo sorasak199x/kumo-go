@@ -1,0 +1,13 @@
+exclude:
+  - functions
+  - tests
+  - bot.js
+  - build.mjs
+  - test.mjs
+  - package.json
+  - package-lock.json
+  - firestore.rules
+  - README.md
+  - FIREBASE.md
+  - node_modules
+  - public
